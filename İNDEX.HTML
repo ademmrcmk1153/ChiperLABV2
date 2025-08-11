@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gelişmiş Sezar Şifreleme Aracı</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.5);
+    }
+    .tab-button.active {
+      border-bottom: 3px solid #3B82F6;
+      color: #3B82F6;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4">
+  <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-lg">
+    <h1 class="text-3xl font-bold text-center text-gray-800 mb-4">Gelişmiş Sezar Şifreleme Aracı</h1>
+
+    <div class="flex border-b mb-4">
+      <button class="tab-button active flex-1 py-2 text-center text-gray-600 hover:text-blue-600" onclick="showTab('encrypt')">Şifrele</button>
+      <button class="tab-button flex-1 py-2 text-center text-gray-600 hover:text-purple-600" onclick="showTab('decrypt')">Şifre Çöz</button>
+    </div>
+
+    <div id="encrypt" class="tab-content">
+      <label class="block mb-1 text-sm font-medium">Metin:</label>
+      <textarea id="inputEncrypt" class="w-full p-2 border rounded mb-3" rows="3" placeholder="Şifrelenecek metin"></textarea>
+
+      <label class="block mb-1 text-sm font-medium">Dil:</label>
+      <select id="langEncrypt" class="w-full p-2 border rounded mb-3">
+        <option value="turkish">Türkçe (29 harf)</option>
+        <option value="english">İngilizce (26 harf)</option>
+      </select>
+
+      <label class="block mb-1 text-sm font-medium">Kaydırma Anahtarı:</label>
+      <input type="number" id="shiftEncrypt" class="w-full p-2 border rounded mb-3" value="3" />
+
+      <button onclick="runEncrypt()" class="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition">Şifrele</button>
+
+      <label class="block mt-4 mb-1 text-sm font-medium">Şifreli Metin:</label>
+      <textarea id="outputEncrypt" readonly class="w-full p-2 border rounded bg-gray-100" rows="3"></textarea>
+    </div>
+
+    <div id="decrypt" class="tab-content hidden">
+      <label class="block mb-1 text-sm font-medium">Şifreli Metin:</label>
+      <textarea id="inputDecrypt" class="w-full p-2 border rounded mb-3" rows="3" placeholder="Şifreli metni girin"></textarea>
+
+      <label class="block mb-1 text-sm font-medium">Dil:</label>
+      <select id="langDecrypt" class="w-full p-2 border rounded mb-3">
+        <option value="turkish">Türkçe</option>
+        <option value="english">İngilizce</option>
+      </select>
+
+      <button onclick="runDecrypt()" class="w-full bg-purple-600 text-white p-2 rounded hover:bg-purple-700 transition">Frekans Analizi ile Çöz</button>
+
+      <label class="block mt-4 mb-1 text-sm font-medium">En Olası Çözüm:</label>
+      <textarea id="outputDecrypt" readonly class="w-full p-2 border rounded bg-gray-100" rows="3"></textarea>
+    </div>
+  </div>
+
+  <script>
+    const turkishAlphabet = "abcçdefgğhıijklmnoöprsştuüvyz";
+    const englishAlphabet = "abcdefghijklmnopqrstuvwxyz";
+
+    const frequencies = {
+      english: {
+        a: 8.167, b: 1.492, c: 2.782, d: 4.253, e: 12.702, f: 2.228,
+        g: 2.015, h: 6.094, i: 6.966, j: 0.153, k: 0.772, l: 4.025,
+        m: 2.406, n: 6.749, o: 7.507, p: 1.929, q: 0.095, r: 5.987,
+        s: 6.327, t: 9.056, u: 2.758, v: 0.978, w: 2.360, x: 0.150,
+        y: 1.974, z: 0.074
+      },
+      turkish: {
+        a: 11.75, b: 2.04, c: 1.42, ç: 1.02, d: 3.26, e: 8.94,
+        f: 0.46, g: 1.12, ğ: 0.90, h: 1.21, ı: 1.93, i: 8.39,
+        j: 0.03, k: 4.64, l: 5.76, m: 3.75, n: 9.18, o: 2.97,
+        ö: 0.86, p: 0.88, r: 6.84, s: 2.88, ş: 1.25, t: 3.98,
+        u: 3.23, ü: 0.98, v: 0.95, y: 2.93, z: 1.49
+      }
+    };
+
+    function showTab(id) {
+      document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+      document.querySelector(`#${id}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+    }
+
+    function shiftChar(ch, shift, lang, reverse = false) {
+      const alpha = lang === 'turkish' ? turkishAlphabet : englishAlphabet;
+      const lower = ch.toLowerCase();
+      const idx = alpha.indexOf(lower);
+      if (idx === -1) return ch;
+      const n = alpha.length;
+      let newIdx = reverse ? (idx - shift + n) % n : (idx + shift) % n;
+      const shifted = alpha[newIdx];
+      return ch === lower ? shifted : shifted.toUpperCase();
+    }
+
+    function caesar(text, shift, lang, reverse = false) {
+      return [...text].map(ch => shiftChar(ch, shift, lang, reverse)).join('');
+    }
+
+    function runEncrypt() {
+      const text = document.getElementById('inputEncrypt').value;
+      const shift = parseInt(document.getElementById('shiftEncrypt').value);
+      const lang = document.getElementById('langEncrypt').value;
+      const maxShift = lang === 'turkish' ? 28 : 25;
+      const validShift = ((shift % (maxShift + 1)) + (maxShift + 1)) % (maxShift + 1);
+      document.getElementById('outputEncrypt').value = caesar(text, validShift, lang);
+    }
+
+    function calculateFrequencies(text, lang) {
+      const alpha = lang === 'turkish' ? turkishAlphabet : englishAlphabet;
+      const total = text.toLowerCase().split('').filter(c => alpha.includes(c)).length;
+      const counts = {};
+      for (const c of alpha) counts[c] = 0;
+      for (const ch of text.toLowerCase()) {
+        if (counts.hasOwnProperty(ch)) counts[ch]++;
+      }
+      const freqs = {};
+      for (const c of alpha) {
+        freqs[c] = (counts[c] / total) * 100;
+      }
+      return freqs;
+    }
+
+    function score(observed, expected, lang) {
+      let sum = 0;
+      for (const ch in expected) {
+        const o = observed[ch] || 0;
+        const e = expected[ch];
+        sum += (o - e) ** 2;
+      }
+      return sum;
+    }
+
+    function runDecrypt() {
+      const text = document.getElementById('inputDecrypt').value;
+      const lang = document.getElementById('langDecrypt').value;
+      const alpha = lang === 'turkish' ? turkishAlphabet : englishAlphabet;
+      let best = { shift: 0, result: '', score: Infinity };
+      for (let i = 0; i < alpha.length; i++) {
+        const decrypted = caesar(text, i, lang, true);
+        const freqs = calculateFrequencies(decrypted, lang);
+        const sc = score(freqs, frequencies[lang], lang);
+        if (sc < best.score) best = { shift: i, result: decrypted, score: sc };
+      }
+      document.getElementById('outputDecrypt').value = best.result + `\n\n(Tahmini Kaydırma: ${best.shift})`;
+    }
+  </script>
+</body>
+</html>
